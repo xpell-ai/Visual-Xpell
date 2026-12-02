@@ -1145,17 +1145,24 @@ async function run_starter_registration_tests() {
 
   const apps_table = find_json_object_by_id(system_view, "apps-table");
   const open_list_command = apps_table?._on?.["_wormhole-open"];
-  assert.equal(open_list_command?._module, "xvm");
-  assert.equal(open_list_command?._op, "list-apps");
+  assert.equal(open_list_command?._module, "vibe-system");
+  assert.equal(open_list_command?._op, "refresh-apps");
   assert.equal(open_list_command?._params?._include_system, false);
+  assert.equal(open_list_command?._params?._output, "system.apps");
 
   const action_column = apps_table?._columns?.find((column: any) => column?._key === "actions");
-  const actions = action_column?._actions ?? [];
+  const actions = [...(action_column?._actions ?? []), ...(action_column?._secondary_actions ?? [])];
   const action_by_text = (text: string) => actions.find((action: any) => action?._text === text);
   const click_command = (action: any) => {
     const command = action?._on?.click;
     return Array.isArray(command) ? command[0] : command;
   };
+
+  const row_menu = click_command(action_by_text("⋯"));
+  assert.equal(row_menu?._module, "vibe-system");
+  assert.equal(row_menu?._op, "open-app-actions");
+  assert.equal(row_menu?._params?._row_app_id, "$row._app_id");
+  assert.equal(row_menu?._params?._row_env, "$row._env");
 
   const open_action = click_command(action_by_text("Open"));
   assert.equal(open_action?._module, "xvm");
@@ -1173,11 +1180,12 @@ async function run_starter_registration_tests() {
   assert.equal(export_action?._params?._row_app_id, "$row._app_id");
   assert.equal(export_action?._params?._row_env, "$row._env");
 
-  const set_default_action = click_command(action_by_text("Set Default"));
+  const default_selector = find_json_object_by_id(system_view, "default-server-app-select");
+  const set_default_action = default_selector?._on?.change;
   assert.equal(set_default_action?._module, "vibe-system");
   assert.equal(set_default_action?._op, "set-default-app");
-  assert.equal(set_default_action?._params?._row_app_id, "$row._app_id");
-  assert.equal(set_default_action?._params?._row_env, "$row._env");
+  assert.equal(set_default_action?._params?._selected_app_id, "$event.target.value");
+  assert.equal(set_default_action?._params?._env, "default");
 
   const trash_action = click_command(action_by_text("Move to Trash"));
   assert.equal(trash_action?._module, "vibe-system");

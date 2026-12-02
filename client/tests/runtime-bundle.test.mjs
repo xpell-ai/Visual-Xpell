@@ -90,7 +90,7 @@ globalThis.document = {
   },
 };
 
-const { _x, XUI, VibeSystemModule } = await import("@xpell/ui");
+const { _x, _xd, XUI, VibeSystemModule } = await import("@xpell/ui");
 const { BARCODE_SCANNER_MODULE_ID, createBarcodeScannerModule } = await import("@xpell/food-product-lookup/client");
 const { XDashPack } = await import("@xpell/xdashboard");
 
@@ -247,6 +247,37 @@ assert.equal(dispatchResult._status, "connecting");
 assert.equal(dispatchResult._deferred, true);
 assert.equal(objects.get("mcp-status-value")._text, "● Checking");
 assert.equal(objects.get("mcp-disabled-help")._text, "MCP status is unavailable until the server connection is ready.");
+
+const registeredVibeSystem = _x.getModule("vibe-system");
+await _x.loadModuleAsync(new VibeSystemModule());
+assert.equal(_x.getModule("vibe-system"), registeredVibeSystem);
+
+const appCommands = [];
+const apps = [{ _app_id: "synthetic-app" }];
+window.__xvm_client = {
+  async sendXcmd(command) {
+    appCommands.push(command);
+    return { _ok: true, _result: command._op === "list-apps" ? { _apps: apps } : { _app_id: "" } };
+  },
+};
+try {
+  const refreshed = await _x.execute({
+    _module: "vibe-system",
+    _op: "refresh-apps",
+    _params: { _include_system: false, _output: "system.apps" },
+  });
+  assert.deepEqual(refreshed, {
+    _ok: true,
+    _result: { _apps: apps, _app_ids: ["synthetic-app"] },
+  });
+  assert.deepEqual(appCommands, [
+    { _module: "server-xvm", _op: "list-apps", _params: { _env: "default", _include_system: false } },
+    { _module: "server-xvm", _op: "get-default-app", _params: { _env: "default" } },
+  ]);
+  assert.deepEqual(_xd.get("system.apps"), apps);
+} finally {
+  delete window.__xvm_client;
+}
 
 const indexHtmlPath = path.join(serverPublicRoot, "index.html");
 const indexHtml = fs.readFileSync(indexHtmlPath, "utf8");
